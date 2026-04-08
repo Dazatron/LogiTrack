@@ -1,0 +1,117 @@
+@LogiTrack_HostAddress = https://localhost:7062
+@UserJWT = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyQGxvZ2l0cmFjay5jb20iLCJlbWFpbCI6InVzZXJAbG9naXRyYWNrLmNvbSIsImp0aSI6IjUxZjQ5ODcwLWNmYWUtNDFhMC05OTYxLTI2OTVhODY2MmY3NCIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IlVzZXIiLCJleHAiOjE3NzU2MDIzOTQsImlzcyI6IkxvZ2lUcmFjayIsImF1ZCI6IkxvZ2lUcmFja1VzZXJzIn0.tTGAMJzrZ4u1UnAwsKP33XsKN4--MY-lCHq5-iztJA8
+@ManagerJWT = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJtYW5hZ2VyQGxvZ2l0cmFjay5jb20iLCJlbWFpbCI6Im1hbmFnZXJAbG9naXRyYWNrLmNvbSIsImp0aSI6IjA0NjhjYzRmLWVlYWYtNDJiYi1hMzQ3LTJkN2FlMTEwMDVlMSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6Ik1hbmFnZXIiLCJleHAiOjE3NzU2MDI0MTksImlzcyI6IkxvZ2lUcmFjayIsImF1ZCI6IkxvZ2lUcmFja1VzZXJzIn0.Rv5LGkIOAPqekurTtF1zJiYZdvuI9rM1ZI3dmQjDc_Q
+
+# -------------------------
+# USER LOGIN
+# -------------------------
+POST {{LogiTrack_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "user@logitrack.com",
+  "password": "Password123!"
+}
+
+### Set {{UserJWT}} with returned access token
+
+POST {{LogiTrack_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "manager@logitrack.com",
+  "password": "ManagerPassword123!"
+}
+
+### Set {{ManagerJWT}} with returned access token
+
+# -------------------------
+# INVENTORY ENDPOINTS
+# -------------------------
+
+GET {{LogiTrack_HostAddress}}/api/inventory
+Accept: application/json
+Authorization: Bearer {{UserJWT}}
+
+###
+
+GET {{LogiTrack_HostAddress}}/api/inventory/1
+Accept: application/json
+Authorization: Bearer {{UserJWT}}
+
+###
+
+POST {{LogiTrack_HostAddress}}/api/inventory
+Content-Type: application/json
+Authorization: Bearer {{ManagerJWT}}
+
+{
+    "name": "Sausage",
+    "quantity": 10,
+    "location": "Warehouse D"
+}
+
+###
+
+DELETE {{LogiTrack_HostAddress}}/api/inventory/7
+Accept: application/json
+Authorization: Bearer {{ManagerJWT}}
+
+###
+
+# -------------------------
+# ORDERS ENDPOINTS
+# -------------------------
+
+GET {{LogiTrack_HostAddress}}/api/orders
+Accept: application/json
+Authorization: Bearer {{UserJWT}}
+
+###
+
+GET {{LogiTrack_HostAddress}}/api/orders/1
+Accept: application/json
+Authorization: Bearer {{UserJWT}}
+
+###
+
+POST {{LogiTrack_HostAddress}}/api/orders
+Content-Type: application/json
+Authorization: Bearer {{ManagerJWT}}
+
+{
+  "customerName": "John Doe",
+  "datePlaced": "2026-04-05T22:00:00Z",
+  "items": [
+    {
+      "inventoryItemId": 1,
+      "quantity": 2
+    },
+    {
+      "inventoryItemId": 5,
+      "quantity": 5
+    }
+  ]
+}
+
+###
+
+DELETE {{LogiTrack_HostAddress}}/api/orders/11
+Accept: application/json
+Authorization: Bearer {{ManagerJWT}}
+
+###
+
+# -------------------------
+# REGISTER NEW USER (Optional)
+# -------------------------
+
+POST {{LogiTrack_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "Password123!",
+  "firstName": "John",
+  "lastName": "Doe"
+}

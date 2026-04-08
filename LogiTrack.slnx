@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LogiTrack.Tests/LogiTrack.Tests.csproj" Id="5f0c42af-c09e-4912-ad32-67370c8806af" />
+  <Project Path="LogiTrack/LogiTrack.csproj" />
+</Solution>
