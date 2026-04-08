@@ -3,6 +3,7 @@ using LogiTrack.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace LogiTrack.Controllers
@@ -88,12 +89,9 @@ namespace LogiTrack.Controllers
                 return BadRequest("Order must contain at least one item.");
 
             var itemIds = order.Items.Select(i => i.InventoryItemId).ToList();
-
             var inventoryItems = await _context.InventoryItems
                 .Where(i => itemIds.Contains(i.InventoryItemId))
                 .ToDictionaryAsync(i => i.InventoryItemId);
-
-            using var transaction = await _context.Database.BeginTransactionAsync();
 
             foreach (var item in order.Items)
             {
@@ -101,47 +99,65 @@ namespace LogiTrack.Controllers
                     return BadRequest($"InventoryItem {item.InventoryItemId} does not exist.");
 
                 if (item.Quantity <= 0)
-                    return BadRequest($"Quantity must be positive.");
+                    return BadRequest("Quantity must be positive.");
 
                 if (item.Quantity > inventory.Quantity)
                     return BadRequest($"Not enough stock for item {inventory.Name}.");
-
-                inventory.Quantity -= item.Quantity;
             }
 
-            var newOrder = new Order
+            OrderDto createdOrder = null;
+            IExecutionStrategy strategy = _context.Database.CreateExecutionStrategy();
+
+            await strategy.ExecuteAsync(async () =>
             {
-                CustomerName = order.CustomerName,
-                DatePlaced = DateTime.UtcNow,
-                Items = order.Items.Select(i => new OrderItem
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                foreach (var item in order.Items)
                 {
-                    InventoryItemId = i.InventoryItemId,
-                    Quantity = i.Quantity
-                }).ToList()
-            };
+                    inventoryItems[item.InventoryItemId].Quantity -= item.Quantity;
+                }
 
-            _context.Orders.Add(newOrder);
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            _cache.Remove("inventory_items_all");
-
-            var orderDto = new OrderDto
-            {
-                OrderId = newOrder.OrderId,
-                CustomerName = newOrder.CustomerName,
-                DatePlaced = newOrder.DatePlaced,
-                Items = newOrder.Items.Select(oi => new OrderItemDto
+                var newOrder = new Order
                 {
-                    InventoryItemId = oi.InventoryItemId,
-                    Name = inventoryItems[oi.InventoryItemId].Name,
-                    Location = inventoryItems[oi.InventoryItemId].Location,
-                    Quantity = inventoryItems[oi.InventoryItemId].Quantity,
-                    OrderedQuantity = oi.Quantity
-                }).ToList()
-            };
+                    CustomerName = order.CustomerName,
+                    DatePlaced = DateTime.UtcNow,
+                    Items = order.Items.Select(i => new OrderItem
+                    {
+                        InventoryItemId = i.InventoryItemId,
+                        Quantity = i.Quantity
+                    }).ToList()
+                };
 
-            return Ok(orderDto);
+                _context.Orders.Add(newOrder);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                // Remove cache after committing
+                _cache.Remove("inventory_items_all");
+
+                // Prepare DTO to return
+                var orderDto = new OrderDto
+                {
+                    OrderId = newOrder.OrderId,
+                    CustomerName = newOrder.CustomerName,
+                    DatePlaced = newOrder.DatePlaced,
+                    Items = newOrder.Items.Select(oi => new OrderItemDto
+                    {
+                        InventoryItemId = oi.InventoryItemId,
+                        Name = inventoryItems[oi.InventoryItemId].Name,
+                        Location = inventoryItems[oi.InventoryItemId].Location,
+                        Quantity = inventoryItems[oi.InventoryItemId].Quantity,
+                        OrderedQuantity = oi.Quantity
+                    }).ToList()
+                };
+
+                createdOrder = orderDto;
+                return orderDto; // Return from inside ExecuteAsync
+            });
+
+            // EF Core’s ExecuteAsync returns void, so you need to return your DTO after it
+            return Ok(createdOrder);
         }
 
         [Authorize(Roles = "Manager")]

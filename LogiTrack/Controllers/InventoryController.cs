@@ -24,6 +24,7 @@ namespace LogiTrack.Controllers
             _logger = logger;
         }
 
+        [ResponseCache(Duration = 30, Location = ResponseCacheLocation.Client)]
         [Authorize(Roles = "User,Manager")]
         [HttpGet]
         public async Task<ActionResult<List<InventoryItemDto>>> GetInventoryAsync()
