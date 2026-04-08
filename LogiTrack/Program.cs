@@ -16,7 +16,11 @@ namespace LogiTrack
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddDbContext<LogiTrackContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("DefaultConnection"),
+                    o => o.EnableRetryOnFailure()
+                )
+            );
 
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
                 .AddEntityFrameworkStores<LogiTrackContext>();
